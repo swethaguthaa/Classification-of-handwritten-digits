@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Handwritten Digit Classification — Live Demo</title>
+  <meta name="description" content="Draw a digit and a logistic-regression model trained on the scikit-learn digits dataset predicts it, live in your browser." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root{
+      --bg:#e7e6e3; --paper:#fff; --ink:#1a1a1a; --ink-soft:#5c5c5a;
+      --line:#cdccc8; --serif:"Fraunces",Georgia,serif; --sans:"Inter",-apple-system,sans-serif;
+      --ease:cubic-bezier(.4,0,.1,1);
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.6;
+      min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:2rem 1.25rem}
+    a{color:inherit}
+    .wrap{width:100%;max-width:760px}
+    .eyebrow{font-size:.78rem;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:.9rem}
+    h1{font-family:var(--serif);font-weight:400;font-size:clamp(2rem,6vw,3rem);letter-spacing:-.02em;line-height:1.05}
+    .lead{color:var(--ink-soft);margin-top:1rem;max-width:46rem}
+    .stage{display:grid;grid-template-columns:1fr;gap:1.5rem;margin-top:2rem}
+    @media(min-width:640px){.stage{grid-template-columns:auto 1fr}}
+    .card{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:1.5rem}
+    .pad-card{display:flex;flex-direction:column;align-items:center;gap:1rem}
+    canvas#pad{width:280px;height:280px;max-width:100%;background:#fff;border:1px solid var(--line);
+      border-radius:4px;touch-action:none;cursor:crosshair}
+    .pad-btns{display:flex;gap:.7rem;width:100%}
+    button{flex:1;font-family:var(--sans);font-size:.9rem;font-weight:500;padding:.7rem 1rem;border-radius:100px;
+      border:1px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer;transition:all .2s var(--ease)}
+    button.primary{background:var(--ink);color:#fff}
+    button:hover{transform:translateY(-2px)}
+    .result-card{display:flex;flex-direction:column}
+    .pred-big{font-family:var(--serif);font-weight:300;font-size:clamp(4rem,20vw,7rem);line-height:1;text-align:center}
+    .pred-sub{text-align:center;color:var(--ink-soft);font-size:.9rem;margin-top:.2rem}
+    .bars{margin-top:1.4rem;display:flex;flex-direction:column;gap:.5rem}
+    .bar-row{display:flex;align-items:center;gap:.7rem;font-size:.85rem}
+    .bar-row .d{font-family:var(--serif);width:1.1rem;text-align:center}
+    .bar-track{flex:1;height:8px;background:var(--line);border-radius:5px;overflow:hidden}
+    .bar-val{height:100%;width:0;background:var(--ink);border-radius:5px;transition:width .25s var(--ease)}
+    .bar-row .p{width:2.7rem;text-align:right;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+    .seen{margin-top:1.4rem;display:flex;align-items:center;gap:.8rem;font-size:.78rem;color:var(--ink-soft)}
+    canvas#seen8{width:64px;height:64px;image-rendering:pixelated;border:1px solid var(--line);border-radius:4px;background:#fff}
+    .meta{margin-top:2rem;display:flex;flex-wrap:wrap;gap:.6rem}
+    .meta span{font-size:.72rem;letter-spacing:.04em;padding:.3rem .8rem;border:1px solid var(--line);border-radius:100px;color:var(--ink-soft)}
+    .note{margin-top:1.4rem;font-size:.85rem;color:var(--ink-soft)}
+    footer{margin-top:2.5rem;display:flex;gap:1.4rem;font-size:.88rem;color:var(--ink-soft)}
+    footer a{border-bottom:1px solid var(--line);padding-bottom:2px;transition:color .2s var(--ease)}
+    footer a:hover{color:var(--ink)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <p class="eyebrow">Interactive Demo · Runs in your browser</p>
+    <h1>Handwritten Digit Classification</h1>
+    <p class="lead">
+      Draw a single digit (0–9) in the box. A logistic-regression model trained on the
+      scikit-learn digits dataset predicts it live — the weights run entirely client-side,
+      no server involved.
+    </p>
+
+    <div class="stage">
+      <div class="card pad-card">
+        <canvas id="pad" width="280" height="280"></canvas>
+        <div class="pad-btns">
+          <button id="clear">Clear</button>
+          <button id="predict" class="primary">Predict</button>
+        </div>
+      </div>
+
+      <div class="card result-card">
+        <div>
+          <div class="pred-big" id="pred">—</div>
+          <div class="pred-sub" id="conf">Draw a digit to begin</div>
+        </div>
+        <div class="bars" id="bars"></div>
+        <div class="seen">
+          <canvas id="seen8" width="8" height="8"></canvas>
+          <span>What the model sees (8×8)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="meta">
+      <span>Logistic Regression</span>
+      <span>scikit-learn digits</span>
+      <span>Test accuracy 0.978</span>
+    </div>
+    <p class="note">Tip: draw the digit large and centered for the best result. This is the
+      linear model from the project; the repo also compares a random-forest classifier.</p>
+
+    <footer>
+      <a href="https://github.com/swethaguthaa/Classification-of-handwritten-digits" target="_blank" rel="noopener">View source on GitHub</a>
+    </footer>
+  </div>
+
+  <script src="model.js"></script>
+  <script>
+    const M = window.DIGITS_MODEL;
+    const pad = document.getElementById("pad");
+    const ctx = pad.getContext("2d");
+    const seen8 = document.getElementById("seen8");
+    const sctx = seen8.getContext("2d");
+    const predEl = document.getElementById("pred");
+    const confEl = document.getElementById("conf");
+    const barsEl = document.getElementById("bars");
+
+    // set up canvas
+    function resetPad(){
+      ctx.fillStyle = "#fff"; ctx.fillRect(0,0,pad.width,pad.height);
+      ctx.lineWidth = 20; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#111";
+    }
+    resetPad();
+
+    let drawing = false, hasInk = false, last = null;
+    function pos(e){
+      const r = pad.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return { x:(t.clientX-r.left)*(pad.width/r.width), y:(t.clientY-r.top)*(pad.height/r.height) };
+    }
+    function start(e){ e.preventDefault(); drawing=true; hasInk=true; last=pos(e); }
+    function move(e){
+      if(!drawing) return; e.preventDefault();
+      const p = pos(e);
+      ctx.beginPath(); ctx.moveTo(last.x,last.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+      last = p;
+    }
+    function end(){ if(drawing){ drawing=false; predict(); } }
+
+    pad.addEventListener("mousedown",start); pad.addEventListener("mousemove",move);
+    window.addEventListener("mouseup",end);
+    pad.addEventListener("touchstart",start,{passive:false});
+    pad.addEventListener("touchmove",move,{passive:false});
+    pad.addEventListener("touchend",end);
+
+    document.getElementById("clear").addEventListener("click",()=>{
+      resetPad(); hasInk=false; predEl.textContent="—"; confEl.textContent="Draw a digit to begin";
+      barsEl.innerHTML=""; sctx.clearRect(0,0,8,8);
+    });
+    document.getElementById("predict").addEventListener("click",predict);
+
+    // downsample to centered 8x8 vector (values 0..16)
+    function toFeatures(){
+      const img = ctx.getImageData(0,0,pad.width,pad.height).data;
+      const W = pad.width, H = pad.height;
+      // darkness map + bounding box
+      let minX=W,minY=H,maxX=0,maxY=0,found=false;
+      const dark = new Float32Array(W*H);
+      for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+        const i=(y*W+x)*4; const g=(img[i]+img[i+1]+img[i+2])/3;
+        const d=1-g/255; dark[y*W+x]=d;
+        if(d>0.25){ found=true; if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; }
+      }
+      if(!found) return null;
+      const bw=maxX-minX+1, bh=maxY-minY+1;
+      // fit bbox into 6x6 inner region (1px margin) preserving aspect
+      const target=6, scale=target/Math.max(bw,bh);
+      const dw=bw*scale, dh=bh*scale;
+      const offx=(8-dw)/2, offy=(8-dh)/2;
+      const feat=new Float32Array(64);
+      for(let cy=0;cy<8;cy++) for(let cx=0;cx<8;cx++){
+        // map cell -> source region
+        const sx0=minX+((cx-offx)/scale), sy0=minY+((cy-offy)/scale);
+        const sx1=sx0+(1/scale), sy1=sy0+(1/scale);
+        let sum=0,cnt=0;
+        for(let yy=Math.floor(sy0);yy<sy1;yy++) for(let xx=Math.floor(sx0);xx<sx1;xx++){
+          if(xx<0||yy<0||xx>=W||yy>=H) continue;
+          sum+=dark[yy*W+xx]; cnt++;
+        }
+        const v=cnt? sum/cnt:0;
+        feat[cy*8+cx]=Math.min(16, v*16);
+      }
+      return feat;
+    }
+
+    function softmax(a){
+      const m=Math.max(...a); const e=a.map(v=>Math.exp(v-m)); const s=e.reduce((p,c)=>p+c,0);
+      return e.map(v=>v/s);
+    }
+
+    function predict(){
+      if(!hasInk){ return; }
+      const feat=toFeatures();
+      if(!feat){ predEl.textContent="—"; confEl.textContent="Draw a digit to begin"; barsEl.innerHTML=""; return; }
+      // draw the 8x8 the model sees
+      const id=sctx.createImageData(8,8);
+      for(let i=0;i<64;i++){ const g=255-Math.round((feat[i]/16)*255); id.data[i*4]=g; id.data[i*4+1]=g; id.data[i*4+2]=g; id.data[i*4+3]=255; }
+      sctx.putImageData(id,0,0);
+      // logits: intercept + coef . ((x-mean)/scale)
+      const logits=new Array(10).fill(0);
+      const z=new Float32Array(64);
+      for(let j=0;j<64;j++) z[j]=(feat[j]-M.mean[j])/M.scale[j];
+      for(let k=0;k<10;k++){ let s=M.intercept[k]; const row=M.coef[k]; for(let j=0;j<64;j++) s+=row[j]*z[j]; logits[k]=s; }
+      const probs=softmax(logits);
+      const order=[...probs.keys()].sort((a,b)=>probs[b]-probs[a]);
+      const top=order[0];
+      predEl.textContent=top;
+      confEl.textContent=`${(probs[top]*100).toFixed(1)}% confident`;
+      // top-3 bars
+      barsEl.innerHTML="";
+      order.slice(0,3).forEach(d=>{
+        const row=document.createElement("div"); row.className="bar-row";
+        row.innerHTML=`<span class="d">${d}</span><div class="bar-track"><div class="bar-val" style="width:${(probs[d]*100).toFixed(1)}%"></div></div><span class="p">${(probs[d]*100).toFixed(0)}%</span>`;
+        barsEl.appendChild(row);
+      });
+    }
+  </script>
+</body>
+</html>
